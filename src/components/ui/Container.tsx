@@ -1,0 +1,15 @@
+import { ReactNode } from 'react';
+
+interface ContainerProps {
+  children: ReactNode;
+  className?: string;
+  as?: 'div' | 'section' | 'article' | 'main';
+}
+
+export default function Container({ children, className = '', as: Tag = 'div' }: ContainerProps) {
+  return (
+    <Tag className={`container-main ${className}`}>
+      {children}
+    </Tag>
+  );
+}

@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Menu, X, ChevronDown, Phone } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { ChevronDown, Phone } from 'lucide-react';
 import { navigation } from '@/data/navigation';
 import { COMPANY } from '@/lib/constants';
 import Button from '@/components/ui/Button';
@@ -10,18 +10,51 @@ export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
 
+  // Scroll effect
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 40);
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Body scroll lock
   useEffect(() => {
-    if (isOpen) document.body.style.overflow = 'hidden';
-    else document.body.style.overflow = '';
+    if (isOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
     return () => { document.body.style.overflow = ''; };
   }, [isOpen]);
+
+  // Close on Escape
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isOpen) {
+        setIsOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen]);
+
+  // Close on resize to desktop
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 1024 && isOpen) {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [isOpen]);
+
+  const toggle = () => setIsOpen((prev) => !prev);
+  const close = () => setIsOpen(false);
 
   return (
     <header
@@ -33,7 +66,7 @@ export default function Navbar() {
     >
       <nav className="container-main flex items-center justify-between h-[72px]">
         {/* Logo */}
-        <a href="/" className="flex items-center gap-2">
+        <a href="/" className="flex items-center gap-2 z-50 relative">
           <span className="text-2xl font-heading font-bold text-deep-red">S</span>
           <span className={`font-heading font-semibold text-lg transition-colors ${scrolled ? 'text-gray-900' : 'text-white'}`}>
             Stonerich
@@ -108,39 +141,78 @@ export default function Navbar() {
 
         {/* Mobile Toggle */}
         <button
-          className="lg:hidden p-2 rounded-md transition-colors"
-          onClick={() => setIsOpen(!isOpen)}
+          ref={toggleRef}
+          className="lg:hidden relative z-50 w-10 h-10 flex items-center justify-center rounded-md transition-colors hover:bg-white/10"
+          onClick={toggle}
           aria-label={isOpen ? 'Close menu' : 'Open menu'}
+          aria-expanded={isOpen}
         >
-          {isOpen ? (
-            <X size={24} className={scrolled ? 'text-gray-900' : 'text-white'} />
-          ) : (
-            <Menu size={24} className={scrolled ? 'text-gray-900' : 'text-white'} />
-          )}
+          <div className="relative w-5 h-5">
+            <span
+              className={`absolute left-0 top-[2px] w-5 h-[2px] rounded-full bg-gray-900 transition-all duration-300 ${
+                isOpen ? 'translate-y-[9px] rotate-45' : ''
+              }`}
+            />
+            <span
+              className={`absolute left-0 top-[9px] w-5 h-[2px] rounded-full bg-gray-900 transition-all duration-300 ${
+                isOpen ? 'opacity-0' : ''
+              }`}
+            />
+            <span
+              className={`absolute left-0 top-[16px] w-5 h-[2px] rounded-full bg-gray-900 transition-all duration-300 ${
+                isOpen ? '-translate-y-[9px] -rotate-45' : ''
+              }`}
+            />
+          </div>
         </button>
       </nav>
 
-      {/* Mobile Menu */}
-      {isOpen && (
-        <div className="lg:hidden fixed inset-0 top-[72px] bg-white z-40 overflow-y-auto">
-          <div className="p-4 space-y-1">
-            {navigation.map((item) => (
-              <div key={item.label}>
+      {/* Backdrop overlay */}
+      <div
+        className={`fixed inset-0 bg-black/50 backdrop-blur-sm z-40 transition-opacity duration-300 lg:hidden ${
+          isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+        onClick={close}
+        aria-hidden="true"
+      />
+
+      {/* Mobile Menu Panel */}
+      <div
+        ref={menuRef}
+        className={`fixed top-0 right-0 h-full w-full sm:w-80 bg-white z-40 shadow-2xl transition-transform duration-300 ease-out lg:hidden ${
+          isOpen ? 'translate-x-0' : 'translate-x-full'
+        }`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation menu"
+      >
+        <div className="flex flex-col h-full pt-[72px]">
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
+            {navigation.map((item, i) => (
+              <div
+                key={item.label}
+                className={`transition-all duration-300 ease-out ${
+                  isOpen
+                    ? 'opacity-100 translate-x-0'
+                    : 'opacity-0 translate-x-8'
+                }`}
+                style={{ transitionDelay: isOpen ? `${i * 50}ms` : '0ms' }}
+              >
                 <a
                   href={item.href}
-                  className="block px-4 py-3 text-base font-medium text-gray-900 rounded-lg hover:bg-gray-50 hover:text-deep-red transition-colors"
-                  onClick={() => setIsOpen(false)}
+                  className="block px-4 py-3.5 text-base font-medium text-gray-900 rounded-lg hover:bg-gray-50 hover:text-deep-red transition-colors"
+                  onClick={close}
                 >
                   {item.label}
                 </a>
                 {item.children && (
-                  <div className="ml-4 space-y-1 pb-2">
+                  <div className="ml-4 space-y-0.5 pb-1 border-l-2 border-gray-100 pl-4">
                     {item.children.map((child) => (
                       <a
                         key={child.label}
                         href={child.href}
-                        className="block px-4 py-2 text-sm text-gray-600 hover:text-deep-red rounded-lg hover:bg-gray-50 transition-colors"
-                        onClick={() => setIsOpen(false)}
+                        className="block px-4 py-2.5 text-sm text-gray-600 hover:text-deep-red rounded-lg hover:bg-gray-50 transition-colors"
+                        onClick={close}
                       >
                         {child.label}
                       </a>
@@ -149,22 +221,26 @@ export default function Navbar() {
                 )}
               </div>
             ))}
+          </div>
 
-            <div className="border-t border-gray-100 pt-4 mt-4 space-y-3">
-              <a
-                href={`tel:${COMPANY.phone.mobile[0]}`}
-                className="flex items-center justify-center gap-2 px-4 py-3 text-sm font-medium text-gray-900 bg-gray-50 rounded-lg"
-              >
-                <Phone size={16} />
-                {COMPANY.phone.mobile[0]}
-              </a>
-              <Button href="/request-a-quote" className="w-full justify-center">
-                Request a Quote
-              </Button>
-            </div>
+          {/* Bottom CTAs */}
+          <div className="border-t border-gray-100 px-4 py-5 space-y-3">
+            <a
+              href={`tel:${COMPANY.phone.mobile[0]}`}
+              className="flex items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium text-gray-900 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+            >
+              <Phone size={16} />
+              {COMPANY.phone.mobile[0]}
+            </a>
+            <a
+              href="/request-a-quote"
+              className="w-full inline-flex items-center justify-center gap-2 px-8 py-4 text-base font-semibold tracking-[0.03em] bg-deep-red text-white rounded-md hover:bg-red-800 transition-all duration-300"
+            >
+              Request a Quote
+            </a>
           </div>
         </div>
-      )}
+      </div>
     </header>
   );
 }

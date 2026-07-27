@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronDown, Phone } from 'lucide-react';
 import { navigation } from '@/data/navigation';
 import { COMPANY } from '@/lib/constants';
@@ -12,49 +12,79 @@ export default function Navbar() {
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const isOpenRef = useRef(false);
 
-  // Scroll effect
+  // Keep ref in sync with state
+  useEffect(() => {
+    isOpenRef.current = isOpen;
+  }, [isOpen]);
+
+  // Scroll effect — never re-registered
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 40);
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Body scroll lock
+  // Body scroll lock — lock html + body for bulletproof scroll prevention
   useEffect(() => {
+    const html = document.documentElement;
     if (isOpen) {
+      const scrollY = window.scrollY;
       document.body.style.overflow = 'hidden';
+      html.style.overflow = 'hidden';
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${scrollY}px`;
+      document.body.style.width = '100%';
     } else {
+      const top = parseFloat(document.body.style.top || '0');
       document.body.style.overflow = '';
+      html.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.width = '';
+      if (top) {
+        window.scrollTo(0, -top);
+      }
     }
-    return () => { document.body.style.overflow = ''; };
+    return () => {
+      const top = parseFloat(document.body.style.top || '0');
+      document.body.style.overflow = '';
+      html.style.overflow = '';
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.width = '';
+      if (top) {
+        window.scrollTo(0, -top);
+      }
+    };
   }, [isOpen]);
 
-  // Close on Escape
+  // Close on Escape — registered once, always reads fresh isOpen via ref
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpenRef.current) {
         setIsOpen(false);
         toggleRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [isOpen]);
+  }, []);
 
-  // Close on resize to desktop
+  // Close on resize to desktop — registered once
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 1024 && isOpen) {
+      if (window.innerWidth >= 1024 && isOpenRef.current) {
         setIsOpen(false);
       }
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
-  }, [isOpen]);
+  }, []);
 
-  const toggle = () => setIsOpen((prev) => !prev);
-  const close = () => setIsOpen(false);
+  const toggle = useCallback(() => setIsOpen((prev) => !prev), []);
+  const close = useCallback(() => setIsOpen(false), []);
 
   return (
     <header
@@ -170,21 +200,26 @@ export default function Navbar() {
       {/* Backdrop overlay */}
       <div
         className={`fixed inset-0 bg-black/50 backdrop-blur-sm z-40 transition-opacity duration-300 lg:hidden ${
-          isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          isOpen
+            ? 'opacity-100 pointer-events-auto visible'
+            : 'opacity-0 pointer-events-none invisible'
         }`}
         onClick={close}
-        aria-hidden="true"
+        aria-hidden={!isOpen}
       />
 
       {/* Mobile Menu Panel */}
       <div
         ref={menuRef}
-        className={`fixed top-0 right-0 h-full w-full sm:w-80 bg-white z-40 shadow-2xl transition-transform duration-300 ease-out lg:hidden ${
-          isOpen ? 'translate-x-0' : 'translate-x-full'
+        className={`fixed top-0 right-0 h-full w-full sm:w-80 bg-white z-40 shadow-2xl transition-all duration-300 ease-out lg:hidden ${
+          isOpen
+            ? 'translate-x-0 visible pointer-events-auto'
+            : 'translate-x-full invisible pointer-events-none'
         }`}
         role="dialog"
         aria-modal="true"
         aria-label="Navigation menu"
+        aria-hidden={!isOpen}
       >
         <div className="flex flex-col h-full pt-[72px]">
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
